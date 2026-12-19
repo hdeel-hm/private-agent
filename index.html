@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HM Pro Deterministic Agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>⚡ HM Pro Agent</h1>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-outline" onclick="togglePanel('repoPanel')">📂 مستودع</button>
+      <button class="btn" onclick="togglePanel('settingsPanel')">⚙️ الإعدادات</button>
+    </div>
+  </header>
+
+  <div class="panel" id="settingsPanel">
+    <select id="provider" onchange="updateModels(); saveConfig();">
+      <option value="github">GitHub Models (مجاني)</option>
+      <option value="openrouter">OpenRouter (مجاني)</option>
+    </select>
+    <select id="modelName" onchange="saveConfig()"></select>
+    <input type="password" id="apiKey" placeholder="مفتاح API المجاني..." onchange="saveConfig()">
+    <textarea id="customRules" rows="3" onchange="saveConfig()">- Deterministic Rule-Based Processing: اعتمد على المنطق الصارم والرياضيات، وابتعد عن التخمين.
+- Zero Silent Failures: افضح أي نقص أو ثغرة فوراً بدون مجاملة.</textarea>
+  </div>
+
+  <div class="panel" id="repoPanel">
+    <div style="display:flex;gap:6px;">
+      <input type="text" id="repoPath" placeholder="owner/repo-name">
+      <button class="btn" onclick="fetchRepoContext()">جلب البنية</button>
+    </div>
+    <div id="repoStatus" style="font-size:12px;color:var(--green);"></div>
+  </div>
+
+  <div id="chat">
+    <div class="msg bot"><span class="badge">DETERMINISTIC ENGINE • TEMP 0.0</span>النظام جاهز. افتح الإعدادات لوضع المفتاح، ثم اكتب مهمتك.</div>
+  </div>
+
+  <div class="toolbar">
+    <button class="chip active" onclick="setMode(this, 'ARCHITECT')">🏗️ معمارية</button>
+    <button class="chip" onclick="setMode(this, 'CODER')">💻 برمجة</button>
+    <button class="chip" onclick="setMode(this, 'AUDITOR')">🔍 تدقيق</button>
+    <button class="chip" onclick="setMode(this, 'EMAIL')">📧 تلخيص إيميل</button>
+    <button class="chip" onclick="exportLastOutput()">💾 حفظ الرد</button>
+  </div>
+
+  <footer>
+    <textarea id="userInput" placeholder="اكتب أمرك هنا..."></textarea>
+    <button class="btn" style="height:46px;padding:0 16px;" onclick="sendTask()">تنفيذ</button>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
