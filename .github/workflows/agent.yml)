@@ -1,0 +1,39 @@
+# prname: HM Private Agent Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'اكتب أمرك للـ Agent هنا'
+        required: true
+        default: 'اختبر الاتصال وأجب بصيغة XML'
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Ollama and Qwen 2.5
+        run: |
+          curl -fsSL https://ollama.com | sh
+          ollama serve &
+          sleep 5
+          ollama pull qwen2.5:1.5b
+
+      - name: Run Deterministic Agent Check
+        run: |
+          python3 -c '
+          import urllib.request, json
+          data = {
+              "model": "qwen2.5:1.5b",
+              "prompt": """<system_rules>Deterministic Rule-Based Processing. Zero hallucination. Temperature 0.0.</system_rules><user_input>${{ github.event.inputs.prompt }}</user_input>""",
+              "stream": False,
+              "options": {"temperature": 0.0}
+          }
+          req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req) as res:
+              print(json.loads(res.read().decode())["response"])
+          '
+ivate-agent
