@@ -114,9 +114,11 @@ async function sendTask() {
 
   const provider = document.getElementById('provider').value;
   const model = document.getElementById('modelName').value;
-  const url = provider === 'github'
+  const base = provider === 'github'
     ? 'https://azure.com'
     : 'https://openrouter.ai';
+  const url = base + '/chat/completions';
+  
 
   try {
     const res = await fetch(url, {
