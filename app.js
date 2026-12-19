@@ -1,12 +1,15 @@
-let currentMode = 'ARCHITECT';
-let repoContext = '';
-let lastBotOutput = '';
-
 const modelsMap = {
+  openrouter: [
+    { id: 'openrouter/free', name: '⚡ التوجيه الذكي التلقائي (أقوى مجاني متاح)' },
+    { id: 'meta-llama/llama-3.3-70b-instruct:free', name: '🧠 Llama 3.3 70B (تفكير ومعمارية مجاني)' },
+    { id: 'deepseek/deepseek-r1-0528:free', name: '🔍 DeepSeek R1 (تحليل منطقي عميق مجاني)' }
+  ],
   github: [
     { id: 'gpt-4o-mini', name: 'GPT-4o-mini (سريع ودقيق)' },
     { id: 'Meta-Llama-3.1-70B-Instruct', name: 'Llama 3.1 70B (تحليل عميق)' }
-  ],
+  ]
+};
+
   openrouter: [
     { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (برمجة مجاني)' },
     { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 (تفكير منطقي مجاني)' }
