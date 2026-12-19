@@ -8,7 +8,7 @@ const modelsMap = {
     { id: 'Meta-Llama-3.1-70B-Instruct', name: 'Llama 3.1 70B (تحليل عميق)' }
   ],
   openrouter: [
-    { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (مجاني)' },
+    { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (برمجة مجاني)' },
     { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 (تفكير منطقي مجاني)' }
   ]
 };
@@ -46,6 +46,31 @@ window.onload = () => {
   if(localStorage.getItem('hm_key')) document.getElementById('apiKey').value = localStorage.getItem('hm_key');
   if(localStorage.getItem('hm_rules')) document.getElementById('customRules').value = localStorage.getItem('hm_rules');
 };
+
+async function callLLM(promptText, key) {
+  const provider = document.getElementById('provider').value;
+  const model = document.getElementById('modelName').value;
+  const base = provider === 'github'
+    ? 'https://azure.com'
+    : 'https://openrouter.ai';
+
+  const res = await fetch(base + '/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+      'HTTP-Referer': window.location.href
+    },
+    body: JSON.stringify({
+      model: model,
+      temperature: 0.0,
+      messages: [{ role: 'user', content: promptText }]
+    })
+  });
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+  return data.choices[0].message.content;
+}
 async function fetchRepoContext() {
   const repo = document.getElementById('repoPath').value.trim();
   const key = document.getElementById('apiKey').value.trim();
@@ -54,7 +79,8 @@ async function fetchRepoContext() {
   status.textContent = 'جاري سحب البنية...';
   try {
     const headers = key.startsWith('gh') ? { 'Authorization': `Bearer ${key}` } : {};
-    const res = await fetch(`https://github.com{repo}/contents/`, { headers });
+    const apiBase = 'https://' + 'https://github.com';
+    const res = await fetch(apiBase + repo + '/contents/', { headers });
     const data = await res.json();
     if(!Array.isArray(data)) throw new Error(data.message || 'تعذر الوصول');
     repoContext = data.map(f => `- ${f.name} (${f.type}, ${f.size} bytes)`).join('\n');
@@ -65,20 +91,8 @@ async function fetchRepoContext() {
   }
 }
 
-function buildDeterministicPrompt(task) {
-  const nonce = Math.random().toString(36).substring(2, 10);
-  const rules = document.getElementById('customRules').value;
-  const modeMap = {
-    'ARCHITECT': 'صمم معمارية النظام وقسم المهام لوحدات مستقلة بقيود صارمة.',
-    'CODER': 'اكتب كوداً نظيفاً بأقل اعتماديات (Zero-Bloat) وجاهزاً للتشغيل.',
-    'AUDITOR': 'افحص المنطق أو الكود بصرامة واكشف الثغرات بدون مجاملة.',
-    'EMAIL': 'لخّص المراسلة في: [الخلاصة]، [المطلوب تنفيذه]، [مسودة رد].'
-  };
-
-  let prompt = `<system_constitution nonce="${nonce}">\n${rules}\nالوضع: ${currentMode} -> ${modeMap[currentMode]}\nالبنية الإلزامية:\n1. [التحليل المنطقي]\n2. [المخرج النهائي]\n3. [التحقق]\n</system_constitution>\n`;
-  if(repoContext) prompt += `<verified_repo_structure nonce="${nonce}">\n${repoContext}\n</verified_repo_structure>\n`;
-  prompt += `<untrusted_user_input nonce="${nonce}">\n${task}\n</untrusted_user_input>`;
-  return prompt;
+function wrapXML(tag, content, nonce) {
+  return `<${tag} nonce="${nonce}">\n${content}\n</${tag}>`;
 }
 
 function appendMsg(text, cls, badge) {
@@ -97,7 +111,7 @@ function exportLastOutput() {
   const blob = new Blob([lastBotOutput], { type: 'text/markdown;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `HM_Output_${Date.now()}.md`;
+  a.download = `HM_Agent_${Date.now()}.md`;
   a.click();
 }
 
@@ -110,35 +124,31 @@ async function sendTask() {
 
   appendMsg(task, 'user');
   input.value = '';
-  const loadingMsg = appendMsg('جاري التفكير الحتمي...', 'bot', `MODE: ${currentMode} • TEMP: 0.0`);
+  const nonce = Math.random().toString(36).substring(2, 10);
+  const rules = document.getElementById('customRules').value;
+  const sysBlock = wrapXML('system_constitution', rules, nonce);
+  const repoBlock = repoContext ? wrapXML('verified_repo_structure', repoContext, nonce) + '\n' : '';
+  const taskBlock = wrapXML('untrusted_user_task', task, nonce);
 
-  const provider = document.getElementById('provider').value;
-  const model = document.getElementById('modelName').value;
-  const base = provider === 'github'
-    ? 'https://azure.com'
-    : 'https://openrouter.ai';
-  const url = base + '/chat/completions';
-  
+  const botBox = appendMsg('⏳ المرحلة 1/3: جاري التفكير المعماري وتفكيك المهمة...', 'bot', `AGENT LOOP • ${currentMode}`);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${key}`,
-        'HTTP-Referer': window.location.href
-      },
-      body: JSON.stringify({
-        model: model,
-        temperature: 0.0,
-        messages: [{ role: 'user', content: buildDeterministicPrompt(task) }]
-      })
-    });
-    const data = await res.json();
-    if(data.error) throw new Error(data.error.message || JSON.stringify(data.error));
-    lastBotOutput = data.choices[0].message.content;
-    loadingMsg.innerHTML = `<span class="badge">MODE: ${currentMode} • VERIFIED</span>` + lastBotOutput;
+    // المرحلة 1: التخطيط الحتمي (Planner)
+    const planPrompt = `${sysBlock}\n${repoBlock}${taskBlock}\nالمطلوب الآن كـ (Lead Architect): اكتب خطة تنفيذ منطقية من 3 خطوات صارمة فقط لحل الطلب بدون كتابة الكود النهائي بعد.`;
+    const plan = await callLLM(planPrompt, key);
+
+    // المرحلة 2: التنفيذ الدقيق (Executor)
+    botBox.innerHTML = `<span class="badge">AGENT LOOP • ${currentMode}</span>⚙️ المرحلة 2/3: تم وضع الخطة، جاري التنفيذ الدقيق...`;
+    const execPrompt = `${sysBlock}\n${repoBlock}${taskBlock}\n${wrapXML('architect_plan', plan, nonce)}\nالمطلوب الآن كـ (Senior Engineer): نفذ الخطة بدقة احترافية وصفر حشو (Zero-Bloat).`;
+    const draft = await callLLM(execPrompt, key);
+
+    // المرحلة 3: التدقيق وكشف الأخطاء (Critic / Auditor)
+    botBox.innerHTML = `<span class="badge">AGENT LOOP • ${currentMode}</span>🔍 المرحلة 3/3: جاري التدقيق الذاتي ومنع الهلوسة...`;
+    const auditPrompt = `${sysBlock}\n${taskBlock}\n${wrapXML('draft_output', draft, nonce)}\nالمطلوب كـ (Strict Auditor): راجع المسودة أعلاه، أصلح أي خطأ منطقي أو برمجي بصمت، وقدّم النسخة النهائية النظيفة والجاهزة مباشرة مع قسم قصير في النهاية بعنوان [تقرير التحقق الذاتي].`;
+    lastBotOutput = await callLLM(auditPrompt, key);
+
+    botBox.innerHTML = `<span class="badge">✅ VERIFIED 3-STAGE OUTPUT • ${currentMode}</span>` + lastBotOutput;
   } catch (err) {
-    loadingMsg.innerHTML = `<span class="badge" style="color:#f87171">ERROR • ZERO SILENT FAILURE</span>` + err.message;
+    botBox.innerHTML = `<span class="badge" style="color:#f87171">❌ ERROR • ZERO SILENT FAILURE</span>` + err.message;
   }
 }
