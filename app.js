@@ -51,8 +51,9 @@ async function callLLM(promptText, key) {
   const provider = document.getElementById('provider').value;
   const model = document.getElementById('modelName').value;
   const base = provider === 'github'
-    ? 'https://azure.com'
-    : 'https://openrouter.ai';
+    ? 'https://inference.ai.' + 'azure.com'
+    : 'https://openrouter.ai' + '/api/v1';
+  
 
   const res = await fetch(base + '/chat/completions', {
     method: 'POST',
